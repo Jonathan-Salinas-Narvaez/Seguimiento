@@ -1231,14 +1231,15 @@
             if (val === null || val === undefined || val === '') return 0;
             if (typeof val === 'number') {
                 if (!Number.isFinite(val)) return 0;
-                if (val !== 0 && Math.abs(val) < 1) return val * 100;
+                // Si viene en escala decimal (ej. 0.273 => 27.3% o 1.2 => 120%), escalar a porcentaje
+                if (val !== 0 && Math.abs(val) < 5) return val * 100;
                 return val;
             }
             const rawStr = String(val).trim();
             if (!rawStr) return 0;
             const hasPercent = rawStr.includes('%');
             const parsed = parseNumberFlexible(rawStr);
-            if (!hasPercent && parsed !== 0 && Math.abs(parsed) < 1) {
+            if (!hasPercent && parsed !== 0 && Math.abs(parsed) < 5) {
                 return parsed * 100;
             }
             return Number.isFinite(parsed) ? parsed : 0;
