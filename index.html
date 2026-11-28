@@ -1646,21 +1646,12 @@
 
         /* =========================================================================
            PARSER 1: HOJA "Av Sav" DESDE FILA 14
-           Columnas indicadas:
-           - Col D (idx 3): Sucursal
-           - Col U (idx 20): Actual Salón
-           - Col V (idx 21): Meta Salón
-           - Col W (idx 22): Cumpl.
-           - Col AK (idx 36): Visitas
-           - Col AM (idx 38): % Tasa
-           - TRX / Curses: búsqueda por encabezado o posición cercana
            ========================================================================= */
         function parseAvSavSheet(worksheet) {
             if (!worksheet) return [];
             const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: true, defval: '', blankrows: true });
             if (!matrix || matrix.length < 14) return [];
 
-            // Buscar fila de encabezado cerca de la fila 14 (índices 11..15) para detectar TRX / Curses si existen
             let headerRow = null;
             for (let r = Math.max(0, GoogleSheetConfig.startRowAvSav - 4); r <= Math.min(matrix.length - 1, GoogleSheetConfig.startRowAvSav + 1); r++) {
                 const rowNorm = (matrix[r] || []).map(c => normalizeText(c));
@@ -1680,16 +1671,16 @@
                 return fallbackIdx;
             };
 
-            const idxSucursal = findByHeader(['sucursal'], 3);         // Col D
-            const idxActualSalon = findByHeader(['actual salon', 'av/sav salon'], 20); // Col U
-            const idxMetaSalon = findByHeader(['meta salon'], 21);     // Col V
-            const idxCumpl = findByHeader(['cumpl.', 'cumpl', 'cumplimiento'], 22); // Col W
-            const idxVisitas = findByHeader(['visitas'], 36);         // Col AK
-            const idxTasa = findByHeader(['% tasa', 'tasa'], 38);       // Col AM
+            const idxSucursal = findByHeader(['sucursal'], 3);
+            const idxActualSalon = findByHeader(['actual salon', 'av/sav salon'], 20);
+            const idxMetaSalon = findByHeader(['meta salon'], 21);
+            const idxCumpl = findByHeader(['cumpl.', 'cumpl', 'cumplimiento'], 22);
+            const idxVisitas = findByHeader(['visitas'], 36);
+            const idxTasa = findByHeader(['% tasa', 'tasa'], 38);
             const idxTrx = findByHeader(['trx', 'transacciones'], -1);
             const idxCurses = findByHeader(['curses', 'curso', 'cursos'], -1);
 
-            const startIdx = GoogleSheetConfig.startRowAvSav - 1; // Fila 14 -> índice 13
+            const startIdx = GoogleSheetConfig.startRowAvSav - 1;
             const items = [];
 
             for (let r = startIdx; r < matrix.length; r++) {
@@ -1734,22 +1725,12 @@
 
         /* =========================================================================
            PARSER 2: HOJA "Tarjetas" DESDE FILA 15
-           Columnas indicadas:
-           - Col D (idx 3): Sucursal
-           - TR Salón
-           - Col F (idx 5): Meta
-           - Col G (idx 6): Cumpl.
-           - Ofertas TR
-           - Of. Aceptadas
-           - % Aceptación
-           - % Efectividad
            ========================================================================= */
         function parseTarjetasSheet(worksheet) {
             if (!worksheet) return [];
             const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: true, defval: '', blankrows: true });
             if (!matrix || matrix.length < 15) return [];
 
-            // Buscar encabezados en filas previas (ej. filas 12..15)
             let headerRow = null;
             for (let r = Math.max(0, GoogleSheetConfig.startRowTarjetas - 5); r <= Math.min(matrix.length - 1, GoogleSheetConfig.startRowTarjetas); r++) {
                 const rowNorm = (matrix[r] || []).map(c => normalizeText(c));
@@ -1769,16 +1750,16 @@
                 return fallbackIdx;
             };
 
-            const idxSucursal = findByHeader(['sucursal'], 3); // Col D
+            const idxSucursal = findByHeader(['sucursal'], 3);
             const idxTrSalon = findByHeader(['tr salon', 'tarjetas salon'], 4);
-            const idxMeta = findByHeader(['meta'], 5); // Col F
-            const idxCumpl = findByHeader(['cumpl.', 'cumpl', 'cumplimiento'], 6); // Col G
+            const idxMeta = findByHeader(['meta'], 5);
+            const idxCumpl = findByHeader(['cumpl.', 'cumpl', 'cumplimiento'], 6);
             const idxOfertasTr = findByHeader(['ofertas tr', 'total ofertas tr'], 7);
             const idxOfAceptadas = findByHeader(['of. aceptadas', 'of aceptadas', 'aceptadas'], 8);
             const idxAceptacion = findByHeader(['% aceptacion', 'aceptacion %', 'aceptacion'], 9);
             const idxEfectividad = findByHeader(['% efectividad', 'efectividad %', 'efectividad'], 10);
 
-            const startIdx = GoogleSheetConfig.startRowTarjetas - 1; // Fila 15 -> índice 14
+            const startIdx = GoogleSheetConfig.startRowTarjetas - 1;
             const items = [];
 
             for (let r = startIdx; r < matrix.length; r++) {
@@ -2165,7 +2146,6 @@
                 return { label: z, actualSalon, metaSalon, cumpl, visitas, curses, tasa };
             });
 
-            // Ordenar de mayor a menor según Cumpl.
             zoneRows.sort((a, b) => b.cumpl - a.cumpl);
 
             const explicitTotal = allRows.find(r => r.isZonaOrTotal && r.sucursal === 'TOTAL');
@@ -2191,7 +2171,6 @@
             const allBranches = aggregateAvSavByBranch(AppState.avSavRows);
             const filteredBranches = allBranches.filter(b => zonaSel === 'ALL' || b.zona === zonaSel);
 
-            // 1. Encabezado afectado solo por Zona
             document.getElementById('av-header-zona-info').textContent = `Zona: ${zonaSel === 'ALL' ? 'TODAS' : zonaSel}`;
             document.getElementById('av-header-rows-count').textContent = `${formatInt(filteredBranches.length)} sucursales`;
 
@@ -2213,7 +2192,6 @@
             document.getElementById('av-hdr-visitas').textContent = formatInt(sumVisitas);
             document.getElementById('av-hdr-tasa').textContent = formatPct(hdrTasa);
 
-            // 2. 4 KPIs afectados solo por Zona (nombre, zona, cantidad y porcentaje)
             if (filteredBranches.length === 0) {
                 ['av-kpi1', 'av-kpi2', 'av-kpi3', 'av-kpi4'].forEach(p => {
                     document.getElementById(`${p}-nombre`).textContent = 'Sin datos';
@@ -2242,7 +2220,6 @@
                 document.getElementById('av-kpi4-detail').textContent = `% Tasa: ${formatPct(k4.tasa)} | Visitas: ${formatInt(k4.visitas)}`;
             }
 
-            // 3. Tabla por Zona: Detalle AV/SAV Zonas (no afectada por ningún filtro, ordenada de mayor a menor por Cumpl.)
             const zoneData = buildAvSavZonasTableData(AppState.avSavRows, allBranches);
             document.getElementById('av-zonas-tbody').innerHTML = zoneData.rows.map(z => `
                 <tr class="hover:bg-blue-50/40 dark:hover:bg-slate-800/70 transition-colors">
@@ -2268,7 +2245,6 @@
                 </tr>
             `;
 
-            // 4. Tabla por Sucursal: Detalle AV/SAV Sucursal (excluye SANTIAGO, CENTRO, NORTE, SUR, TOTAL; ordenada por Cumpl. desc)
             const sucList = filteredBranches
                 .filter(b => !ZONA_AND_TOTAL_SET.has(b.sucursal) && !b.sucursal.startsWith('TOTAL'))
                 .sort((a, b) => b.cumpl - a.cumpl);
@@ -2309,7 +2285,6 @@
                 `;
             }
 
-            // 5. Top 5 Mayor Venta y Top 5 Mayor % Tasa
             const top5Venta = [...sucList].sort((a, b) => b.actualSalon - a.actualSalon).slice(0, 5);
             const top5Tasa = [...sucList].sort((a, b) => b.tasa - a.tasa).slice(0, 5);
 
@@ -2388,9 +2363,12 @@
                 const meta = explicit ? explicit.meta : fromBranches.reduce((s, b) => s + b.meta, 0);
                 const ofertasTR = explicit ? explicit.ofertasTR : fromBranches.reduce((s, b) => s + b.ofertasTR, 0);
                 const ofAceptadas = explicit ? explicit.ofAceptadas : fromBranches.reduce((s, b) => s + b.ofAceptadas, 0);
-                const cumpl = explicit && explicit.cumpl > 0
-                    ? explicit.cumpl
-                    : (meta > 0 ? (trSalon / meta) * 100 : (fromBranches.length ? fromBranches.reduce((s, b) => s + b.cumpl, 0) / fromBranches.length : 0));
+
+                // Formato unificado con Detalle CAPTAS Sucursal: (TR Salón / Meta) * 100[cite: 3]
+                const cumpl = meta > 0
+                    ? (trSalon / meta) * 100
+                    : (fromBranches.length ? fromBranches.reduce((s, b) => s + b.cumpl, 0) / fromBranches.length : 0);
+
                 const aceptacionPct = explicit && explicit.aceptacionPct > 0
                     ? explicit.aceptacionPct
                     : (ofertasTR > 0 ? (ofAceptadas / ofertasTR) * 100 : (fromBranches.length ? fromBranches.reduce((s, b) => s + b.aceptacionPct, 0) / fromBranches.length : 0));
@@ -2401,7 +2379,6 @@
                 return { label: z, trSalon, meta, cumpl, ofertasTR, ofAceptadas, aceptacionPct, efectividadPct };
             });
 
-            // Ordenar de mayor a menor según Cumpl. (Col G)
             zoneRows.sort((a, b) => b.cumpl - a.cumpl);
 
             const explicitTotal = allRows.find(r => r.isZonaOrTotal && r.sucursal === 'TOTAL');
@@ -2409,7 +2386,10 @@
             const sumMeta = explicitTotal ? explicitTotal.meta : zoneRows.reduce((s, z) => s + z.meta, 0);
             const sumOfertas = explicitTotal ? explicitTotal.ofertasTR : zoneRows.reduce((s, z) => s + z.ofertasTR, 0);
             const sumAceptadas = explicitTotal ? explicitTotal.ofAceptadas : zoneRows.reduce((s, z) => s + z.ofAceptadas, 0);
-            const totalCumpl = explicitTotal && explicitTotal.cumpl > 0 ? explicitTotal.cumpl : (sumMeta > 0 ? (sumTr / sumMeta) * 100 : 0);
+
+            const totalCumpl = sumMeta > 0
+                ? (sumTr / sumMeta) * 100
+                : (zoneRows.length ? zoneRows.reduce((s, z) => s + z.cumpl, 0) / zoneRows.length : 0);
             const totalAcept = explicitTotal && explicitTotal.aceptacionPct > 0 ? explicitTotal.aceptacionPct : (sumOfertas > 0 ? (sumAceptadas / sumOfertas) * 100 : 0);
             const totalEfect = explicitTotal && explicitTotal.efectividadPct > 0 ? explicitTotal.efectividadPct : (zoneRows.length ? zoneRows.reduce((s, z) => s + z.efectividadPct, 0) / zoneRows.length : 0);
 
@@ -2424,7 +2404,6 @@
             const allBranches = aggregateCaptacionByBranch(AppState.captacionRows);
             const filteredBranches = allBranches.filter(b => zonaSel === 'ALL' || b.zona === zonaSel);
 
-            // 1. Encabezado afectado solo por Zona
             document.getElementById('cap-header-zona-info').textContent = `Zona: ${zonaSel === 'ALL' ? 'TODAS' : zonaSel}`;
             document.getElementById('cap-header-rows-count').textContent = `${formatInt(filteredBranches.length)} sucursales`;
 
@@ -2432,7 +2411,9 @@
             const sumMeta = filteredBranches.reduce((s, b) => s + b.meta, 0);
             const sumOfertas = filteredBranches.reduce((s, b) => s + b.ofertasTR, 0);
             const sumAceptadas = filteredBranches.reduce((s, b) => s + b.ofAceptadas, 0);
-            const hdrCumpl = sumMeta > 0 ? (sumTr / sumMeta) * 100 : (filteredBranches.length ? filteredBranches.reduce((s, b) => s + b.cumpl, 0) / filteredBranches.length : 0);
+            const hdrCumpl = sumMeta > 0
+                ? (sumTr / sumMeta) * 100
+                : (filteredBranches.length ? filteredBranches.reduce((s, b) => s + b.cumpl, 0) / filteredBranches.length : 0);
             const hdrAcept = sumOfertas > 0 ? (sumAceptadas / sumOfertas) * 100 : (filteredBranches.length ? filteredBranches.reduce((s, b) => s + b.aceptacionPct, 0) / filteredBranches.length : 0);
             const hdrEfect = filteredBranches.length ? filteredBranches.reduce((s, b) => s + b.efectividadPct, 0) / filteredBranches.length : 0;
 
@@ -2443,7 +2424,6 @@
             document.getElementById('cap-hdr-aceptacion').textContent = formatPct(hdrAcept);
             document.getElementById('cap-hdr-efectividad').textContent = formatPct(hdrEfect);
 
-            // 2. 4 KPIs afectados solo por Zona (nombre, zona, cantidad y porcentaje)
             if (filteredBranches.length === 0) {
                 ['cap-kpi1', 'cap-kpi2', 'cap-kpi3', 'cap-kpi4'].forEach(p => {
                     document.getElementById(`${p}-nombre`).textContent = 'Sin datos';
@@ -2472,7 +2452,6 @@
                 document.getElementById('cap-kpi4-detail').textContent = `% Acept: ${formatPct(k4.aceptacionPct)} | Ofertas TR: ${formatInt(k4.ofertasTR)}`;
             }
 
-            // 3. Tabla por Zona: Detalle CAPTAS Zonas (no afectada por ningún filtro, ordenada por Cumpl. desc)
             const zoneData = buildCaptacionZonasTableData(AppState.captacionRows, allBranches);
             document.getElementById('cap-zonas-tbody').innerHTML = zoneData.rows.map(z => `
                 <tr class="hover:bg-blue-50/40 dark:hover:bg-slate-800/70 transition-colors">
@@ -2500,7 +2479,6 @@
                 </tr>
             `;
 
-            // 4. Tabla por Sucursal: Detalle CAPTAS Sucursal (excluye zonas y TOTAL; ordenada por Cumpl. desc)
             const sucList = filteredBranches
                 .filter(b => !ZONA_AND_TOTAL_SET.has(b.sucursal) && !b.sucursal.startsWith('TOTAL'))
                 .sort((a, b) => b.cumpl - a.cumpl);
@@ -2544,7 +2522,6 @@
                 `;
             }
 
-            // 5. Top 5 Mayor Capta y Top 5 Mayor % Aceptación
             const top5Capta = [...sucList].sort((a, b) => b.trSalon - a.trSalon).slice(0, 5);
             const top5Acept = [...sucList].sort((a, b) => b.aceptacionPct - a.aceptacionPct).slice(0, 5);
 
@@ -3267,4 +3244,4 @@
     </script>
 </body>
 </html>
-```[cite: 2]
+```[cite: 2, 3]
