@@ -1719,16 +1719,27 @@
 
             const corte = extractCorteFromWorksheet(worksheet, matrix, Math.max(headerRowIndex, 5));
 
-            // Mapeo fijo exacto según estructura real de la hoja "Av Sav" (Bloque Salón):
-            // D = Sucursal | U = Actual Salón | V = Meta Salón | W = Cumpl. | X = TRX | AK = Visitas | AL = Curses | AM = % Tasa
-            const idxSucursal    = XLSX.utils.decode_col('D');
-            const idxActualSalon = XLSX.utils.decode_col('U');
-            const idxMetaSalon   = XLSX.utils.decode_col('V');
-            const idxCumpl       = XLSX.utils.decode_col('W');
-            const idxTrxSalon    = XLSX.utils.decode_col('X');
-            const idxVisitas     = XLSX.utils.decode_col('AK');
-            const idxCursesTrx   = XLSX.utils.decode_col('AL');
-            const idxTasa        = XLSX.utils.decode_col('AM');
+            const findExactOrIncludes = (tokens, fallbackIdx) => {
+                if (headerRow) {
+                    for (const t of tokens) {
+                        const exactIdx = headerRow.findIndex(h => h === t);
+                        if (exactIdx !== -1) return exactIdx;
+                    }
+                    for (const t of tokens) {
+                        const incIdx = headerRow.findIndex(h => h.includes(t));
+                        if (incIdx !== -1) return incIdx;
+                    }
+                }
+                return fallbackIdx;
+            };
+
+            const idxSucursal = findExactOrIncludes(['sucursal'], 3);
+            const idxActualSalon = findExactOrIncludes(['actual salon', 'av/sav salon'], 20);
+            const idxMetaSalon = findExactOrIncludes(['meta salon'], 21);
+            const idxCumpl = findExactOrIncludes(['cumpl.', 'cumpl', 'cumplimiento'], 22);
+            const idxVisitas = findExactOrIncludes(['visitas', 'n visitas', '# visitas'], XLSX.utils.decode_col('AK'));
+            const idxCursesTrx = findExactOrIncludes(['curses', 'curse', 'trx', 'transacciones'], XLSX.utils.decode_col('AL'));
+            const idxTasa = findExactOrIncludes(['% tasa', 'tasa %', 'tasa'], XLSX.utils.decode_col('AM'));
 
             const startIdx = GoogleSheetConfig.startRowAvSav - 1;
             const items = [];
@@ -1756,15 +1767,16 @@
                     : resolveZonaForSucursal(upperSuc, '');
 
                 const actualSalon = parseNumberFlexible(row[idxActualSalon]);
-                const metaSalon   = parseNumberFlexible(row[idxMetaSalon]);
-                const cumplRaw    = parsePctCell(row[idxCumpl]);
-                const cumpl       = metaSalon > 0 ? (actualSalon / metaSalon) * 100 : cumplRaw;
+                const metaSalon = parseNumberFlexible(row[idxMetaSalon]);
+                const cumpl = parsePctCell(row[idxCumpl]);
+                const visitas = parseNumberFlexible(row[idxVisitas]);
+                const curses = parseNumberFlexible(row[idxCursesTrx]);
+                const trx = curses;
 
-                const visitas     = parseNumberFlexible(row[idxVisitas]);
-                const curses      = parseNumberFlexible(row[idxCursesTrx]);
-                const trx         = parseNumberFlexible(row[idxTrxSalon]) || curses;
-                const tasaRaw     = parsePctCell(row[idxTasa]);
-                const tasa        = visitas > 0 ? (curses / visitas) * 100 : tasaRaw;
+                let tasa = parsePctCell(row[idxTasa]);
+                if (tasa > 100 && visitas > 0 && curses <= visitas) {
+                    tasa = (curses / visitas) * 100;
+                }
 
                 items.push({
                     sucursal: upperSuc,
@@ -2191,8 +2203,8 @@
                 const cumpl = e.metaSalon > 0
                     ? (e.actualSalon / e.metaSalon) * 100
                     : (e.count > 0 ? e.cumplSum / e.count : 0);
-                const tasa = e.visitas > 0
-                    ? (e.curses / e.visitas) * 100
+                const tasa = e.visitas > 0 && e.curses > 0
+                    ? (e.tasaSum > 0 ? e.tasaSum / e.count : (e.curses / e.visitas) * 100)
                     : (e.count > 0 ? e.tasaSum / e.count : 0);
                 return { ...e, cumpl, tasa };
             });
@@ -2204,16 +2216,15 @@
                 const explicit = allRows.find(r => r.isZonaOrTotal && r.sucursal === z);
                 const fromBranches = branchAggAll.filter(b => b.zona === z);
                 const actualSalon = explicit ? explicit.actualSalon : fromBranches.reduce((s, b) => s + b.actualSalon, 0);
-                const metaSalon   = explicit ? explicit.metaSalon   : fromBranches.reduce((s, b) => s + b.metaSalon, 0);
-                const visitas     = explicit ? explicit.visitas     : fromBranches.reduce((s, b) => s + b.visitas, 0);
-                const curses      = explicit ? explicit.curses      : fromBranches.reduce((s, b) => s + b.curses, 0);
-
-                const cumpl = metaSalon > 0
-                    ? (actualSalon / metaSalon) * 100
-                    : (explicit && explicit.cumpl > 0 ? explicit.cumpl : 0);
-                const tasa = visitas > 0
-                    ? (curses / visitas) * 100
-                    : (explicit && explicit.tasa > 0 && explicit.tasa <= 100 ? explicit.tasa : 0);
+                const metaSalon = explicit ? explicit.metaSalon : fromBranches.reduce((s, b) => s + b.metaSalon, 0);
+                const visitas = explicit ? explicit.visitas : fromBranches.reduce((s, b) => s + b.visitas, 0);
+                const curses = explicit ? explicit.curses : fromBranches.reduce((s, b) => s + b.curses, 0);
+                const cumpl = explicit && explicit.cumpl > 0
+                    ? explicit.cumpl
+                    : (metaSalon > 0 ? (actualSalon / metaSalon) * 100 : (fromBranches.length ? fromBranches.reduce((s, b) => s + b.cumpl, 0) / fromBranches.length : 0));
+                const tasa = explicit && explicit.tasa > 0 && explicit.tasa <= 100
+                    ? explicit.tasa
+                    : (fromBranches.length ? fromBranches.reduce((s, b) => s + b.tasa, 0) / fromBranches.length : 0);
 
                 return { label: z, actualSalon, metaSalon, cumpl, visitas, curses, tasa };
             });
@@ -2221,13 +2232,16 @@
             zoneRows.sort((a, b) => b.cumpl - a.cumpl);
 
             const explicitTotal = allRows.find(r => r.isZonaOrTotal && r.sucursal === 'TOTAL');
-            const sumActual  = explicitTotal ? explicitTotal.actualSalon : zoneRows.reduce((s, z) => s + z.actualSalon, 0);
-            const sumMeta    = explicitTotal ? explicitTotal.metaSalon   : zoneRows.reduce((s, z) => s + z.metaSalon, 0);
-            const sumVisitas = explicitTotal ? explicitTotal.visitas     : zoneRows.reduce((s, z) => s + z.visitas, 0);
-            const sumCurses  = explicitTotal ? explicitTotal.curses      : zoneRows.reduce((s, z) => s + z.curses, 0);
-
-            const totalCumpl = sumMeta > 0 ? (sumActual / sumMeta) * 100 : 0;
-            const totalTasa  = sumVisitas > 0 ? (sumCurses / sumVisitas) * 100 : 0;
+            const sumActual = explicitTotal ? explicitTotal.actualSalon : zoneRows.reduce((s, z) => s + z.actualSalon, 0);
+            const sumMeta = explicitTotal ? explicitTotal.metaSalon : zoneRows.reduce((s, z) => s + z.metaSalon, 0);
+            const sumVisitas = explicitTotal ? explicitTotal.visitas : zoneRows.reduce((s, z) => s + z.visitas, 0);
+            const sumCurses = explicitTotal ? explicitTotal.curses : zoneRows.reduce((s, z) => s + z.curses, 0);
+            const totalCumpl = explicitTotal && explicitTotal.cumpl > 0
+                ? explicitTotal.cumpl
+                : (sumMeta > 0 ? (sumActual / sumMeta) * 100 : 0);
+            const totalTasa = explicitTotal && explicitTotal.tasa > 0 && explicitTotal.tasa <= 100
+                ? explicitTotal.tasa
+                : (zoneRows.length ? zoneRows.reduce((s, z) => s + z.tasa, 0) / zoneRows.length : 0);
 
             return {
                 rows: zoneRows,
@@ -2248,13 +2262,12 @@
             const sumMeta = filteredBranches.reduce((s, b) => s + b.metaSalon, 0);
             const sumTrx = filteredBranches.reduce((s, b) => s + b.trx, 0);
             const sumVisitas = filteredBranches.reduce((s, b) => s + b.visitas, 0);
-            const sumCurses = filteredBranches.reduce((s, b) => s + b.curses, 0);
             const hdrCumpl = sumMeta > 0
                 ? (sumActual / sumMeta) * 100
                 : (filteredBranches.length ? filteredBranches.reduce((s, b) => s + b.cumpl, 0) / filteredBranches.length : 0);
-            const hdrTasa = sumVisitas > 0
-                ? (sumCurses / sumVisitas) * 100
-                : (filteredBranches.length ? filteredBranches.reduce((s, b) => s + b.tasa, 0) / filteredBranches.length : 0);
+            const hdrTasa = filteredBranches.length
+                ? filteredBranches.reduce((s, b) => s + b.tasa, 0) / filteredBranches.length
+                : 0;
 
             document.getElementById('av-hdr-actual-salon').textContent = formatCLPDecimal(sumActual);
             document.getElementById('av-hdr-meta-salon').textContent = formatCLPDecimal(sumMeta);
@@ -2341,7 +2354,7 @@
                 const sVisitas = sucList.reduce((s, b) => s + b.visitas, 0);
                 const sCurses = sucList.reduce((s, b) => s + b.curses, 0);
                 const sCumpl = sMeta > 0 ? (sActual / sMeta) * 100 : (sucList.reduce((s, b) => s + b.cumpl, 0) / sucList.length);
-                const sTasa = sVisitas > 0 ? (sCurses / sVisitas) * 100 : (sucList.reduce((s, b) => s + b.tasa, 0) / sucList.length);
+                const sTasa = sucList.reduce((s, b) => s + b.tasa, 0) / sucList.length;
 
                 document.getElementById('av-suc-tfoot').innerHTML = `
                     <tr>
