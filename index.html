@@ -2262,12 +2262,11 @@
             const sumMeta = filteredBranches.reduce((s, b) => s + b.metaSalon, 0);
             const sumTrx = filteredBranches.reduce((s, b) => s + b.trx, 0);
             const sumVisitas = filteredBranches.reduce((s, b) => s + b.visitas, 0);
+            const sumCurses = filteredBranches.reduce((s, b) => s + b.curses, 0);
             const hdrCumpl = sumMeta > 0
                 ? (sumActual / sumMeta) * 100
                 : (filteredBranches.length ? filteredBranches.reduce((s, b) => s + b.cumpl, 0) / filteredBranches.length : 0);
-            const hdrTasa = filteredBranches.length
-                ? filteredBranches.reduce((s, b) => s + b.tasa, 0) / filteredBranches.length
-                : 0;
+            const hdrTasa = sumVisitas > 0 ? (sumCurses / sumVisitas) * 100 : 0;
 
             document.getElementById('av-hdr-actual-salon').textContent = formatCLPDecimal(sumActual);
             document.getElementById('av-hdr-meta-salon').textContent = formatCLPDecimal(sumMeta);
@@ -2354,7 +2353,7 @@
                 const sVisitas = sucList.reduce((s, b) => s + b.visitas, 0);
                 const sCurses = sucList.reduce((s, b) => s + b.curses, 0);
                 const sCumpl = sMeta > 0 ? (sActual / sMeta) * 100 : (sucList.reduce((s, b) => s + b.cumpl, 0) / sucList.length);
-                const sTasa = sucList.reduce((s, b) => s + b.tasa, 0) / sucList.length;
+                const sTasa = sVisitas > 0 ? (sCurses / sVisitas) * 100 : 0;
 
                 document.getElementById('av-suc-tfoot').innerHTML = `
                     <tr>
@@ -3315,3 +3314,4 @@
     </script>
 </body>
 </html>
+```[cite: 1]
