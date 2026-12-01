@@ -2021,7 +2021,7 @@
                 const ventaTotal = montoAvances + montoSAV;
                 const cantidadTotal = numSAV + numAvances;
                 const computedRowAceptPct = ofertasTR > 0 ? (aceptadasTR > 0 ? (aceptadasTR / ofertasTR) * 100 : rowAceptPct) : 0;
-                const computedRowEfectTRPct = ofertasTR > 0 ? (activadasTR > 0 ? (activadasTR / ofertasTR) * 100 : rowEfectTRPct) : 0;
+                const computedRowEfectTRPct = ofertasTR > 0 ? (activadasTR > 0 ? (activadasTR / aceptadasTR) * 100 : rowEfectTRPct) : 0;
 
                 parsedRecords.push({
                     nombre: displayNombre,
